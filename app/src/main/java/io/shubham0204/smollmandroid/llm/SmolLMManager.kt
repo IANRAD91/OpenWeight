@@ -89,10 +89,13 @@ class SmolLMManager(private val appDB: AppDB) {
                         instance.load(modelPath, params)
                         LOGD("Model loaded")
 
-                        if (chat.systemPrompt.isNotEmpty()) {
-                            instance.addSystemPrompt(chat.systemPrompt)
-                            LOGD("System prompt added")
-                        }
+                        // OpenWeight: web tool instructions always go first, then the chat's own prompt.
+                        val systemPrompt =
+                            listOf(WebTools.systemPrompt(), chat.systemPrompt)
+                                .filter { it.isNotBlank() }
+                                .joinToString("\n\n")
+                        instance.addSystemPrompt(systemPrompt)
+                        LOGD("System prompt added")
 
                         if (!chat.isTask) {
                             appDB.getMessagesForModel(chat.id).forEach { message ->
@@ -166,26 +169,50 @@ class SmolLMManager(private val appDB: AppDB) {
             responseGenerationJob = CoroutineScope(Dispatchers.Default).launch {
                 try {
                     isInferenceOn = true
-                    val responseBuilder = StringBuilder()
                     var lastDispatchedResponse = ""
+                    // OpenWeight tool loop: the model may search / open pages several times
+                    // before answering. Tool steps show as status lines above the answer.
+                    val toolLog = StringBuilder()
+                    var finalAnswer = ""
 
                     val duration = measureTime {
-                        instance
-                            .getResponseAsFlow(query)
-                            .map { piece ->
-                                responseBuilder.append(piece)
-                                responseBuilder.toString()
+                        var nextQuery = query
+                        for (step in 0..WebTools.MAX_STEPS) {
+                            val forceAnswer = step == WebTools.MAX_STEPS
+                            if (forceAnswer) {
+                                nextQuery += "\n\nStop using tools now. Give your best final answer from what you found."
                             }
-                            .sample(50.milliseconds)
-                            .collect { sampledResponse ->
-                                lastDispatchedResponse = sampledResponse
-                                withContext(Dispatchers.Main) {
-                                    onPartialResponseGenerated(sampledResponse)
+                            val stepBuilder = StringBuilder()
+                            instance
+                                .getResponseAsFlow(nextQuery)
+                                .map { piece ->
+                                    stepBuilder.append(piece)
+                                    stepBuilder.toString()
                                 }
+                                .sample(50.milliseconds)
+                                .collect { sampled ->
+                                    if (!WebTools.looksLikeToolCall(sampled)) {
+                                        val shown = toolLog.toString() + sampled
+                                        lastDispatchedResponse = shown
+                                        withContext(Dispatchers.Main) { onPartialResponseGenerated(shown) }
+                                    }
+                                }
+                            val stepText = stepBuilder.toString()
+                            val call = if (forceAnswer) null else WebTools.parseToolCall(stepText)
+                            if (call == null) {
+                                finalAnswer = stepText
+                                break
                             }
+                            toolLog.append("> 🔎 ${call.describe()}\n\n")
+                            val status = toolLog.toString()
+                            lastDispatchedResponse = status
+                            withContext(Dispatchers.Main) { onPartialResponseGenerated(status) }
+                            val result = withContext(Dispatchers.IO) { WebTools.run(call) }
+                            nextQuery = "TOOL RESULT (${call.name}):\n$result"
+                        }
                     }
 
-                    var response = responseBuilder.toString()
+                    var response = toolLog.toString() + finalAnswer
                     if (response.isNotEmpty() && response != lastDispatchedResponse) {
                         withContext(Dispatchers.Main) {
                             onPartialResponseGenerated(response)

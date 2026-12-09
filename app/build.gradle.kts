@@ -151,6 +151,8 @@ dependencies {
 
     implementation("com.github.khushpanchal:Ketch:2.0.5")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // OpenWeight: HTML parsing for web search and page reading
+    implementation("org.jsoup:jsoup:1.18.3")
 
     // Ktor Server for OpenAI compatible local server
     val ktorVersion = "3.0.2"

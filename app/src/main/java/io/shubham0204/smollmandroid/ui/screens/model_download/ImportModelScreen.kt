@@ -103,7 +103,7 @@ fun ImportModelScreen(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Select a .gguf file from your storage to import it into SmolChat.",
+                    text = "Select a .gguf file from your storage to import it into OpenWeight.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,7 +112,7 @@ fun ImportModelScreen(
                     onClick = {
                         val intent =
                             Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                setType("application/octet-stream")
+                                setType("*/*") // OpenWeight: Samsung tags .gguf inconsistently, so show every file
                                 putExtra(
                                     DocumentsContract.EXTRA_INITIAL_URI,
                                     Environment.getExternalStoragePublicDirectory(

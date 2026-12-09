@@ -155,7 +155,7 @@
     <string name="server_logs_clear">Clear</string>
     <string name="server_logs_empty">No requests logged yet.</string>
     <string name="server_toast_copied">%1$s copied</string>
-    <string name="server_notification_channel_name">SmolChat OpenAI Server</string>
+    <string name="server_notification_channel_name">OpenWeight OpenAI Server</string>
     <string name="server_notification_channel_desc">Shows the status of the local OpenAI/OpenAPI compatible server</string>
     <string name="server_notification_starting">Starting server on %1$s ...</string>
     <string name="server_notification_listening">Listening on %1$s (%2$s)</string>

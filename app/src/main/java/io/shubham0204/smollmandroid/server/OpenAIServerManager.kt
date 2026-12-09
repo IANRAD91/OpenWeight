@@ -550,7 +550,7 @@ class OpenAIServerManager(private val appDB: AppDB) {
         val models = appDB.getModelsList()
         if (models.isEmpty()) {
             throw IllegalStateException(
-                "No GGUF models are downloaded in SmolChat. Please download a model first."
+                "No GGUF models are downloaded in OpenWeight. Please download a model first."
             )
         }
 
